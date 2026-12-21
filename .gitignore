@@ -1,0 +1,16 @@
+# 运行时生成的个人配置（含本机保存路径、Cookie/代理选择）
+settings.json
+
+# 日志与临时产物
+*.log
+*.err
+*.path
+*.info.json
+*.info2.json
+*.pick.txt
+*.cmd.txt
+
+# 系统垃圾
+Thumbs.db
+desktop.ini
+.DS_Store

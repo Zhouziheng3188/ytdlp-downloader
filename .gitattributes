@@ -1,0 +1,6 @@
+# 编码与换行：server.ps1 必须保留 UTF-8 BOM，故不做任何转换
+* text=auto
+*.ps1 -text
+*.vbs -text
+*.bat text eol=crlf
+*.md text
