@@ -7,6 +7,7 @@
 ## 特点
 
 - **零依赖**：服务端只用 Windows 自带的 PowerShell 5.1 + `System.Net.HttpListener`，不需要 Python / Node / .NET 额外安装
+- **绿色免安装**：`yt-dlp.exe` 和 `ffmpeg.exe` 放在项目内的 `bin\` 目录，服务优先用自己的那份。整个文件夹拷到任何一台 Windows 上都能直接跑，不写注册表、不改 PATH、不进「程序和功能」
 - **双击即用**：`启动下载台.bat` 静默拉起后台服务并自动打开浏览器（http://localhost:8977/）
 - **合集识别**：YouTube 播放列表、B 站分P / 合集自动展开目录，带每集标题和时长，可按 `1-10`、`1,3,5` 范围下载
 - **批量链接**：一行一个链接，一次全部排队，自动去重、自动从混排文字里挑出 URL
@@ -23,30 +24,56 @@
 | 依赖 | 说明 |
 | --- | --- |
 | Windows 10 / 11 | 自带 PowerShell 5.1 即可 |
-| [yt-dlp.exe](https://github.com/yt-dlp/yt-dlp/releases) | 默认在 `C:\Program Files (x86)\yt-dlp\yt-dlp.exe` |
-| [ffmpeg.exe](https://ffmpeg.org/download.html) | 默认在 `C:\Program Files\ffmpeg\bin\ffmpeg.exe`，用于合并音视频 / 转码 / 嵌入封面字幕 |
+| yt-dlp.exe | 放在本项目的 `bin\yt-dlp.exe`（绿色版，随 Release 压缩包提供，或由 `更新依赖.bat` 自动下载） |
+| ffmpeg.exe | 放在本项目的 `bin\ffmpeg.exe`，用于合并音视频 / 转码 / 嵌入封面字幕（同上） |
 
-装到别的路径也能用，服务启动时会自己找；找不到时页面顶部徽章会显示「未找到」。
+`bin\` 里没有的话，服务也会自动去找系统里已安装的 yt-dlp / ffmpeg（`C:\Program Files (x86)\yt-dlp\`、`C:\Program Files\ffmpeg\bin\` 或 PATH 中）。两者都找不到时页面顶部徽章会显示「未找到」。
 
 ## 快速开始
 
-1. 下载或 `git clone` 本仓库
-2. 双击 **`启动下载台.bat`**（会自动打开 http://localhost:8977/）
-3. 粘贴链接 → 解析 → 选清晰度和保存目录 → 开始下载
-4. 不想要桌面图标？双击一次 `创建桌面快捷方式.bat`
+**方式 A：下载完整包（推荐，什么都不用装）**
+
+1. 到 [Releases](../../releases) 下载 `ytdlp-downloader-portable.zip`（已内置 yt-dlp + ffmpeg）
+2. 解压到任意目录（路径别用特殊符号）
+3. 双击 **`启动下载台.bat`**，浏览器自动打开 http://localhost:8977/
+4. 粘贴链接 → 解析 → 选清晰度和保存目录 → 开始下载
+5. 想要桌面图标？双击一次 `创建桌面快捷方式.bat`
+
+**方式 B：从仓库源码开始**
+
+```bat
+git clone https://github.com/Zhouziheng3188/ytdlp-downloader.git
+```
+
+然后双击 **`更新依赖.bat`**：脚本会自动把最新 `yt-dlp.exe` 和 `ffmpeg.exe` 下载到 `bin\`，并顺手启动下载台。之后同样双击 `启动下载台.bat` 使用。
 
 出问题想看日志时用 `调试启动.bat`（带控制台窗口）；不想用网页关服务时双击 `停止服务.bat`。
+
+## 版本更新
+
+| 场景 | 操作 |
+| --- | --- |
+| 视频站改版导致解析失败 | 双击 **`更新依赖.bat`**，自动拉最新 yt-dlp（这是 90% 的情况） |
+| 想强制重装 ffmpeg | 命令行跑 `更新依赖.bat -Ffmpeg` |
+| 想同步仓库里的界面/功能更新 | 双击 **`上传更新.bat`** 只对维护者有意义；普通用户重新下 Release 包覆盖即可（`settings.json` 和 `bin\` 不会被覆盖掉） |
 
 ## 目录结构
 
 ```
-ytdlp-gui/
+ytdlp-downloader/
 ├─ 启动下载台.bat      日常入口（静默启动 + 开浏览器）
-├─ 调试启动.bat        带控制台的前台启动，排查问题用
 ├─ 停止服务.bat        停止后台服务
+├─ 调试启动.bat        带控制台的前台启动，排查问题用
+├─ 更新依赖.bat        一键把最新 yt-dlp / ffmpeg 下到 bin\
 ├─ 创建桌面快捷方式.bat
+├─ 上传更新.bat        维护者用：把本地改动推到 GitHub
 ├─ launch-hidden.vbs   被 bat 调用的静默启动脚本
 ├─ server.ps1          本地 HTTP 服务（路由 / 任务队列 / yt-dlp 调用）
+├─ bin\                绿色版依赖（不进 git，随 Release 压缩包分发）
+│  ├─ yt-dlp.exe
+│  └─ ffmpeg.exe
+├─ tools\
+│  └─ update-deps.ps1  更新依赖的实际逻辑
 ├─ settings.json       运行时生成，保存你的默认选项（已加入 .gitignore）
 ├─ 使用说明.md          面向使用者的详细说明与常见问题
 └─ web/
@@ -71,6 +98,9 @@ ytdlp-gui/
 | POST | `/api/open-folder` · `/api/shutdown` | 打开目录 / 关闭服务 |
 
 ## 常见问题
+
+**以前能下，突然解析失败 / 提示 `Unsupported URL` / 大片视频站同时失灵**
+十有八九是站点改版了。双击 **`更新依赖.bat`** 拉最新 yt-dlp 即可，不用动界面代码。
 
 **解析或下载报 `ConnectionResetError(10054)`**
 YouTube 在国内直连不通。保持「网络代理」为「自动（跟随系统代理）」，先确认你的代理软件（Clash / V2Ray 等）已开启并在运行，页面会显示当前生效的代理地址。

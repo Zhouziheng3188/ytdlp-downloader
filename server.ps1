@@ -26,21 +26,35 @@ New-Item -ItemType Directory -Force -Path $TempRoot | Out-Null
 # ------------------------------------------------------------
 function Resolve-Tool {
     param([string]$Name, [string[]]$Fallbacks)
+    # 先找项目内的绿色版（bin\），再退回系统安装 / PATH
+    foreach ($f in $Fallbacks) { if ($f -and (Test-Path -LiteralPath $f)) { return $f } }
     $cmd = Get-Command $Name -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
-    foreach ($f in $Fallbacks) { if ($f -and (Test-Path -LiteralPath $f)) { return $f } }
     return $null
 }
 
+$BinDir = Join-Path $Root 'bin'
+
 $script:Ytdlp = Resolve-Tool 'yt-dlp' @(
+    (Join-Path $BinDir 'yt-dlp.exe'),
     'C:\Program Files (x86)\yt-dlp\yt-dlp.exe',
     'C:\Program Files\yt-dlp\yt-dlp.exe',
     "$env:LOCALAPPDATA\Programs\yt-dlp\yt-dlp.exe"
 )
 $script:Ffmpeg = Resolve-Tool 'ffmpeg' @(
+    (Join-Path $BinDir 'ffmpeg.exe'),
     'C:\Program Files\ffmpeg\bin\ffmpeg.exe',
     'C:\ffmpeg\bin\ffmpeg.exe'
 )
+
+# 把 ffmpeg 所在目录塞进 PATH，yt-dlp 才能直接调到它
+$script:FfLocation = $null
+if ($script:Ffmpeg) {
+    $script:FfLocation = Split-Path -Parent $script:Ffmpeg
+    if (($env:PATH -split ';') -notcontains $script:FfLocation) {
+        $env:PATH = $script:FfLocation + ';' + $env:PATH
+    }
+}
 
 if (-not $script:Ytdlp) {
     Write-Host "未找到 yt-dlp，请先安装：https://github.com/yt-dlp/yt-dlp" -ForegroundColor Red
@@ -650,6 +664,7 @@ function New-DownloadJob {
     $a = New-Object System.Collections.Generic.List[string]
     $a.Add('--newline'); $a.Add('--no-colors'); $a.Add('--windows-filenames')
     $a.Add('--no-mtime')
+    if ($script:FfLocation) { $a.Add('--ffmpeg-location'); $a.Add($script:FfLocation) }
     $a.Add('--retries'); $a.Add('10')
     $a.Add('--concurrent-fragments'); $a.Add('4')
     $a.Add('--no-simulate')
