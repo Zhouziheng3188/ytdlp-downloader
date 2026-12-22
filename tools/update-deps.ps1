@@ -106,6 +106,45 @@ if ((Test-Path -LiteralPath $ffPath) -and -not $Ffmpeg) {
 }
 
 # ------------------------------------------------------------
+# 3) deno（YouTube 的 JS 挑战靠它，缺了会丢清晰度 / 解析失败）
+# ------------------------------------------------------------
+try {
+    Say "[3/3] 查询 deno 最新版本…"
+    $drel = Invoke-RestMethod 'https://api.github.com/repos/denoland/deno/releases/latest' `
+        -Headers @{ 'User-Agent' = 'ytdlp-gui-updater' } -TimeoutSec 60
+    $dasset = @($drel.assets) | Where-Object { $_.name -eq 'deno-x86_64-pc-windows-msvc.zip' } | Select-Object -First 1
+    if (-not $dasset) { throw '没在 deno 最新 release 里找到 Windows 版' }
+
+    $durl = $dasset.browser_download_url
+
+    # 版本已经一样就不重复下
+    $denoExe = Join-Path $Bin 'deno.exe'
+    $cur = ''
+    if (Test-Path -LiteralPath $denoExe) {
+        try { $cur = ((((& $denoExe --version 2>$null | Select-Object -First 1) -replace '^deno\s+', '') -split '\s+')[0]).Trim() } catch { }
+    }
+    if ($cur -and $drel.tag_name.TrimStart('v') -eq $cur) {
+        Say "      deno 已是最新（$cur），跳过" 'DarkGray'
+    } else {
+        $dzip = Join-Path $env:TEMP 'deno-portable.zip'
+        $dx   = Join-Path $env:TEMP 'deno-portable-x'
+        Remove-Item $dzip, $dx -Recurse -Force -ErrorAction SilentlyContinue
+        Say "      下载 $($drel.tag_name)（约 42MB）…"
+        Download-File $durl $dzip
+        Expand-Archive -LiteralPath $dzip -DestinationPath $dx -Force
+        $dsrc = Get-ChildItem $dx -Recurse -Filter 'deno.exe' | Select-Object -First 1
+        if (-not $dsrc) { throw '压缩包里没找到 deno.exe' }
+        Stop-Server
+        Copy-Item -LiteralPath $dsrc.FullName -Destination $denoExe -Force
+        Remove-Item $dzip, $dx -Recurse -Force -ErrorAction SilentlyContinue
+        Say "      ✓ deno 已就位：bin\deno.exe（$((& $denoExe --version 2>$null | Select-Object -First 1))）" 'Green'
+    }
+} catch {
+    Say "      ✗ deno 更新失败：$($_.Exception.Message)" 'Red'
+    Say "        YouTube 可能丢一部分清晰度或解析失败，其他站点不受影响" 'DarkGray'
+}
+
+# ------------------------------------------------------------
 Say ""
 Say "启动下载台…"
 Start-Server

@@ -18,6 +18,7 @@
 - **代理跟随系统**：默认自动读取 Windows 系统代理（Clash / V2Ray 开着就能下 YouTube），也可直连或自定义
 - **多任务队列**：并行下载、实时进度 / 速度 / 剩余时间，失败任务可一键重试（含「不带 Cookie 重试」）、可清空已结束记录
 - **B 站封面代理**：绕过防盗链，队列和目录里都能看到封面
+- **过 YouTube 两道坎**：内置 `deno` 解 JS 挑战（清晰度才全），支持 `cookies\cookies.txt` 登录态（解决「Sign in to confirm you're not a bot」）
 
 ## 使用前提
 
@@ -26,6 +27,7 @@
 | Windows 10 / 11 | 自带 PowerShell 5.1 即可 |
 | yt-dlp.exe | 放在本项目的 `bin\yt-dlp.exe`（绿色版，随 Release 压缩包提供，或由 `更新依赖.bat` 自动下载） |
 | ffmpeg.exe | 放在本项目的 `bin\ffmpeg.exe`，用于合并音视频 / 转码 / 嵌入封面字幕（同上） |
+| deno.exe | 放在本项目的 `bin\deno.exe`，YouTube 的 JS 挑战要靠它（同上；缺了 YouTube 会丢清晰度甚至解析失败） |
 
 `bin\` 里没有的话，服务也会自动去找系统里已安装的 yt-dlp / ffmpeg（`C:\Program Files (x86)\yt-dlp\`、`C:\Program Files\ffmpeg\bin\` 或 PATH 中）。两者都找不到时页面顶部徽章会显示「未找到」。
 
@@ -71,7 +73,9 @@ ytdlp-downloader/
 ├─ server.ps1          本地 HTTP 服务（路由 / 任务队列 / yt-dlp 调用）
 ├─ bin\                绿色版依赖（不进 git，随 Release 压缩包分发）
 │  ├─ yt-dlp.exe
-│  └─ ffmpeg.exe
+│  ├─ ffmpeg.exe
+│  └─ deno.exe         YouTube JS 挑战用的运行时
+├─ cookies\            放 cookies.txt（登录态，已 gitignore）
 ├─ tools\
 │  └─ update-deps.ps1  更新依赖的实际逻辑
 ├─ settings.json       运行时生成，保存你的默认选项（已加入 .gitignore）
@@ -101,6 +105,12 @@ ytdlp-downloader/
 
 **以前能下，突然解析失败 / 提示 `Unsupported URL` / 大片视频站同时失灵**
 十有八九是站点改版了。双击 **`更新依赖.bat`** 拉最新 yt-dlp 即可，不用动界面代码。
+
+**YouTube 报 `Sign in to confirm you're not a bot`**
+YouTube 认定你的出口 IP 是机器人，跟 yt-dlp 版本无关。最有效的是用自己的登录态：导出 `cookies.txt` 放进 `cookies\`，页面「COOKIE 来源」选 `cookies.txt（推荐…）`；其次换一个代理节点，或等十几分钟再试。详细步骤见 [使用说明.md](使用说明.md)。
+
+**提示 `No supported JavaScript runtime could be found` / 清晰度列表不全**
+YouTube 的 JS 挑战需要运行时，`bin\deno.exe` 就是干这个的。跑一次 `更新依赖.bat` 会自动补上，页面顶部徽章会显示 `deno 2.x.x`。
 
 **解析或下载报 `ConnectionResetError(10054)`**
 YouTube 在国内直连不通。保持「网络代理」为「自动（跟随系统代理）」，先确认你的代理软件（Clash / V2Ray 等）已开启并在运行，页面会显示当前生效的代理地址。

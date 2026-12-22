@@ -34,6 +34,13 @@ function Resolve-Tool {
 }
 
 $BinDir = Join-Path $Root 'bin'
+$CookiesDir  = Join-Path $Root 'cookies'
+$CookiesFile = Join-Path $CookiesDir 'cookies.txt'
+
+# 项目内的 bin 一定在 PATH 最前面：yt-dlp 才能自动发现同目录的 deno（解 YouTube JS 挑战用）
+if (Test-Path -LiteralPath $BinDir) {
+    if (($env:PATH -split ';') -notcontains $BinDir) { $env:PATH = $BinDir + ';' + $env:PATH }
+}
 
 $script:Ytdlp = Resolve-Tool 'yt-dlp' @(
     (Join-Path $BinDir 'yt-dlp.exe'),
@@ -54,6 +61,15 @@ if ($script:Ffmpeg) {
     if (($env:PATH -split ';') -notcontains $script:FfLocation) {
         $env:PATH = $script:FfLocation + ';' + $env:PATH
     }
+}
+
+# deno：YouTube 的 JS 挑战要靠它，缺了会丢清晰度甚至解析失败
+$script:Deno = Resolve-Tool 'deno' @(
+    (Join-Path $BinDir 'deno.exe')
+)
+$script:DenoVersion = ''
+if ($script:Deno) {
+    try { $script:DenoVersion = (((& $script:Deno --version 2>$null | Select-Object -First 1) -replace '^deno\s+', '') -split '\s+')[0] } catch { }
 }
 
 if (-not $script:Ytdlp) {
@@ -285,6 +301,7 @@ function Sync-Job {
                 $Job.phase = 2
                 $Job.outFile = Join-Path $TempRoot "$($Job.id).info2.json"
                 $a2 = @('-J', '--no-warnings', '--no-colors', '--no-playlist', '--socket-timeout', '20', '--retries', '3')
+    if ((Test-Path -LiteralPath $CookiesFile) -and ([string]$script:Settings.browser) -eq 'file') { $a2 += @('--cookies', $CookiesFile) }
                 $px2 = Get-ProxyArg
                 if ($px2) { $a2 += @('--proxy', $px2) }
                 $a2 += $Job.url
@@ -405,8 +422,14 @@ function Add-ErrHint {
     elseif ($Body -match 'cookie database|Could not copy') {
         $hint = '（读不到浏览器 Cookie：新版 Chrome 会把 Cookie 加密，浏览器开着时还会锁住文件。点任务卡上的「不带 Cookie 重试」多半就能下；确实要登录的站，请把「COOKIE 来源」换成 Edge，或先完全退出 Chrome）'
     }
-    elseif ($Body -match 'Sign in to confirm|login|Premium|members-only|Private video|age') {
-        $hint = '（这条需要登录/会员：到「COOKIE 来源」选你登录过该网站的浏览器再试）'
+    elseif ($Body -match 'Sign in to confirm|not a bot') {
+        $hint = '（YouTube 要求人机验证：这是出口 IP 被判定为机器人。最有效是把「COOKIE 来源」换成 cookies.txt（项目 cookies 文件夹里放一份登录态导出文件），其次换一个代理节点再试）'
+    }
+    elseif ($Body -match 'login|Premium|members-only|Private video|age') {
+        $hint = '（这条需要登录/会员：到「COOKIE 来源」选 cookies.txt（推荐）或你登录过该网站的浏览器再试）'
+    }
+    elseif ($Body -match 'No supported JavaScript runtime') {
+        $hint = '（缺 JavaScript 运行时：双击「更新依赖.bat」会把 deno 一并装到 bin 目录，装完重试即可）'
     }
     elseif ($Body -match 'HTTP Error 412|352|403') {
         $hint = '（被网站限制了：稍等一会儿重试，或在「COOKIE 来源」选浏览器带上登录态）'
@@ -635,6 +658,7 @@ function New-InfoJob {
     $errFile = Join-Path $TempRoot "$id.info.err"
     # 先做 flat 探测：能快速识别“这是合集/列表”还是“单个视频”，并拿到条目清单
     $args = @('-J', '--flat-playlist', '--no-warnings', '--no-colors', '--socket-timeout', '20', '--retries', '3')
+    if ((Test-Path -LiteralPath $CookiesFile) -and ([string]$script:Settings.browser) -eq 'file') { $args += @('--cookies', $CookiesFile) }
     $px = Get-ProxyArg
     if ($px) { $args += @('--proxy', $px) }
     $args += $Url
@@ -672,7 +696,9 @@ function New-DownloadJob {
     $a.Add('-o'); $a.Add((Join-Path $outDir '%(title).150B [%(id)s].%(ext)s'))
 
     $browser = [string]$req.browser
-    if ($browser -and $browser -ne 'none') { $a.Add('--cookies-from-browser'); $a.Add($browser) }
+    if ($browser -eq 'file') {
+        if (Test-Path -LiteralPath $CookiesFile) { $a.Add('--cookies'); $a.Add($CookiesFile) }
+    } elseif ($browser -and $browser -ne 'none') { $a.Add('--cookies-from-browser'); $a.Add($browser) }
 
     $px = Get-ProxyArg ([string]$req.proxy)
     if ($px) { $a.Add('--proxy'); $a.Add($px) }
@@ -887,6 +913,10 @@ function Handle-Request {
                 ytdlpPath     = $script:Ytdlp
                 ffmpeg        = [bool]$script:Ffmpeg
                 ffmpegPath    = $script:Ffmpeg
+                deno          = $script:DenoVersion
+                denoPath      = $script:Deno
+                cookiesFile   = $CookiesFile
+                cookiesReady  = (Test-Path -LiteralPath $CookiesFile)
                 settings      = $script:Settings
                 proxyActive   = (Get-ProxyArg)
                 proxySystem   = (Get-SystemProxy)
@@ -923,6 +953,10 @@ function Handle-Request {
         '^/api/download$' {
             $b = Read-JsonBody $Ctx
             if (-not [string]$b.url) { Send-Json $Ctx ([ordered]@{ ok = $false; error = '缺少链接' }) 400; return }
+            if ([string]$b.browser -eq 'file' -and -not (Test-Path -LiteralPath $CookiesFile)) {
+                Send-Json $Ctx ([ordered]@{ ok = $false; error = "没有找到 cookies.txt。请把导出的文件放到：$CookiesFile（先在该目录里登录 youtube.com 导出 cookies 再用）" }) 400
+                return
+            }
             $job = New-DownloadJob -req $b
             Send-Json $Ctx ([ordered]@{ ok = $true; id = $job.id })
             return

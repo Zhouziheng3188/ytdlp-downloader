@@ -1,0 +1,25 @@
+把 cookies.txt 放在这个文件夹里（文件名必须叫 cookies.txt）
+================================================
+
+用途：YouTube 提示「Sign in to confirm you're not a bot」、或者要下会员/私享/年龄限制视频时，
+用你自己账号的登录态就能过。
+
+怎么导出 cookies.txt
+--------------------
+1. 用 Edge 或 Chrome 打开 youtube.com 并登录
+2. 装浏览器扩展（任选其一，注意只装本地保存型，别用会上传的）：
+   - Chrome / Edge：「Get cookies.txt LOCALLY」
+   - Firefox：「cookies.txt」
+3. 在该网站上点扩展图标 → Export / 导出 → 得到 cookies.txt
+4. 把文件改名为 cookies.txt 放到本文件夹（覆盖这个说明文件的同级目录）
+
+然后在下载台页面：
+    「Cookie 来源」→ 选「cookies.txt（推荐，项目 cookies 文件夹）」
+    看到「已找到：…\cookies\cookies.txt」就说明生效了
+
+注意
+----
+- cookies 等于你的登录凭证，别发给别人，也别传到网盘/仓库
+  （本项目的 .gitignore 已经排除了这个目录）
+- cookies 会过期，通常几周到几个月；失效了就重新导出一次覆盖
+- 建议用一个专门的小号登录 YouTube 导 Cookie

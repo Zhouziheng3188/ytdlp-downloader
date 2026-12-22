@@ -53,6 +53,14 @@ async function init() {
     if (s.ffmpeg) { ff.textContent = 'ffmpeg 就绪'; ff.className = 'badge ok'; }
     else { ff.textContent = 'ffmpeg 缺失'; ff.className = 'badge bad'; }
 
+    const dn = $('#badgeDeno');
+    if (dn) {
+      if (s.deno) { dn.textContent = 'deno ' + s.deno; dn.className = 'badge ok'; }
+      else { dn.textContent = 'deno 缺失'; dn.className = 'badge bad'; dn.title = '双击「更新依赖.bat」可自动补上'; }
+    }
+    state.cookiesFile = s.cookiesFile || '';
+    state.cookiesReady = !!s.cookiesReady;
+
     state.settings = s.settings || {};
     state.proxyActive = s.proxyActive || '';
     state.proxySystem = s.proxySystem || '';
@@ -85,6 +93,19 @@ function applySettings(s) {
     $('#proxy').value = px;
   }
   syncProxyUi();
+  syncCookieUi();
+}
+
+function syncCookieUi() {
+  const v = $('#selBrowser').value;
+  const isFile = v === 'file';
+  $('#rowCookiesPath').classList.toggle('hidden', !isFile);
+  $('#cookieHint').textContent = isFile ? '用 cookies 文件夹里的 cookies.txt' : '需要登录或会员画质时选择';
+  if (!isFile) return;
+  const p = state.cookiesFile || 'cookies\\cookies.txt';
+  $('#cookiesPath').textContent = state.cookiesReady
+    ? '已找到：' + p
+    : '还没找到 ' + p + '（把浏览器导出的 cookies.txt 放进去即可）';
 }
 
 function syncProxyUi() {
@@ -177,8 +198,15 @@ function bindEvents() {
     selectChip('#audioChips', 'data-a', b.dataset.a); saveSettings();
   }));
 
-  ['#selSubs', '#chkEmbedSubs', '#chkEmbedThumb', '#chkEmbedMeta', '#chkPlaylist', '#selBrowser']
+  ['#selSubs', '#chkEmbedSubs', '#chkEmbedThumb', '#chkEmbedMeta', '#chkPlaylist']
     .forEach((s) => { $(s).onchange = saveSettings; });
+
+  $('#selBrowser').onchange = () => { syncCookieUi(); saveSettings(); };
+  $('#btnCookiesFolder').onclick = () => {
+    const f = state.cookiesFile || '';
+    const dir = f.replace(/[\\/][^\\/]*$/, '');
+    openPath(dir || '');
+  };
 
   $('#outDir').onchange = saveSettings;
 
