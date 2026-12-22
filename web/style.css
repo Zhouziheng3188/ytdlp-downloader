@@ -204,6 +204,12 @@ textarea::placeholder{color:var(--txt-3);}
 }
 .pl-list li{margin:3px 0; line-height:1.5;}
 .pl-list li span.t{color:var(--txt-3); margin-left:6px; font-variant-numeric:tabular-nums;}
+.pl-tip{font-size:11px; color:var(--txt-3); margin-top:7px;}
+.pl-list li.pl-item{cursor:pointer; padding:4px 6px; border-radius:7px; margin:2px 0; transition:background .12s;}
+.pl-list li.pl-item:hover{background:#141a22;}
+.pl-list li.pl-item.sel{background:rgba(63,210,138,.14); color:var(--txt); box-shadow:inset 0 0 0 1px rgba(63,210,138,.45);}
+.pl-list li.pl-item .num{display:inline-block; min-width:26px; color:var(--txt-3); font-variant-numeric:tabular-nums;}
+.pl-list li.pl-item.sel .num{color:var(--acc);}
 
 /* ---------- 视频信息 ---------- */
 .hidden{display:none !important;}

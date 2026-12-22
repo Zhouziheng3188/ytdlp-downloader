@@ -110,6 +110,31 @@ function syncCookieUi() {
     : '还没找到 ' + p + '（把浏览器导出的 cookies.txt 放进去即可）';
 }
 
+// 合集勾选 → 同步到「合集下载范围」输入框
+function syncPlItems() {
+  const sel = Array.from(state.plSelected || []).sort((a, b) => a - b);
+  $('#items').value = sel.length ? sel.join(',') : '';
+  $('#vAvail').textContent = sel.length
+    ? '已勾选 ' + sel.length + ' 集，只会下载这些（也可在「合集下载范围」里手改，如 1-3,7）'
+    : '可整批下载，也可点条目勾选只下其中几集';
+}
+
+// 「合集下载范围」手填 → 反向高亮目录条目
+function syncPlFromItems() {
+  const raw = $('#items').value.trim();
+  const set = new Set();
+  if (raw) {
+    raw.split(',').forEach((seg) => {
+      const p = seg.trim();
+      const m = p.match(/^(\d+)\s*-\s*(\d+)$/);
+      if (m) { const a = +m[1], b = +m[2]; for (let i = a; i <= b && i - a < 500; i++) set.add(i); }
+      else if (/^\d+$/.test(p)) set.add(+p);
+    });
+  }
+  state.plSelected = set;
+  $$('#plList li.pl-item').forEach((li) => li.classList.toggle('sel', set.has(Number(li.dataset.i))));
+}
+
 function syncProxyUi() {
   const v = $('#selProxy').value;
   $('#rowProxyCustom').classList.toggle('hidden', v !== 'custom');
@@ -202,8 +227,20 @@ function bindEvents() {
 
   ['#selSubs', '#chkEmbedSubs', '#chkEmbedThumb', '#chkEmbedMeta', '#chkPlaylist']
     .forEach((s) => { $(s).onchange = saveSettings; });
+  $('#items').oninput = syncPlFromItems;
 
   $('#selBrowser').onchange = () => { syncCookieUi(); saveSettings(); };
+
+  // 合集目录：点条目勾选，勾中的序号自动填进「合集下载范围」
+  $('#plList').onclick = (ev) => {
+    const li = ev.target.closest('li.pl-item');
+    if (!li) return;
+    const i = Number(li.dataset.i);
+    if (!state.plSelected) state.plSelected = new Set();
+    if (state.plSelected.has(i)) { state.plSelected.delete(i); li.classList.remove('sel'); }
+    else { state.plSelected.add(i); li.classList.add('sel'); }
+    syncPlItems();
+  };
   $('#btnCookiesFolder').onclick = () => {
     const f = state.cookiesFile || '';
     const dir = f.replace(/[\\/][^\\/]*$/, '');
@@ -333,6 +370,7 @@ async function doParse() {
   state.parsing = true;
   state.info = null;
   $('#items').value = '';
+  state.plSelected = new Set();
   $('#btnParse').disabled = true;
   const hint = $('#parseHint');
   hint.className = 'hint busy';
@@ -405,13 +443,20 @@ function renderInfo(d) {
     const list = $('#plList');
     list.classList.add('hidden');
     $('#btnPlToggle').textContent = '展开合集目录（' + (d.entryCount || 0) + ' 个）';
+    state.plSelected = new Set();
     list.innerHTML = (d.entries || [])
-      .map((e) => '<li>' + esc(e.title) + (e.duration ? '<span class="t">' + fmtDur(e.duration) + '</span>' : '') + '</li>')
+      .map((e, i) => '<li class="pl-item" data-i="' + (i + 1) + '">'
+        + '<span class="num">' + (i + 1) + '</span>'
+        + esc(e.title)
+        + (e.duration ? '<span class="t">' + fmtDur(e.duration) + '</span>' : '')
+        + '</li>')
       .join('');
-    $('#vAvail').textContent = (d.entryCount > (d.entries || []).length)
-      ? '共 ' + d.entryCount + ' 个，列表仅显示前 ' + (d.entries || []).length + ' 个'
-      : '可整批下载，也可在下方按序号挑选';
+    const shown = (d.entries || []).length;
+    $('#vAvail').textContent = (d.entryCount > shown)
+      ? '共 ' + d.entryCount + ' 个（列表仅显示前 ' + shown + ' 个，其余请手填序号）'
+      : '可整批下载，也可点条目勾选只下其中几集';
   } else {
+    state.plSelected = new Set();
     $('#chkPlaylist').checked = false;
     $('#vAvail').textContent = (d.heights && d.heights.length)
       ? '可用清晰度：' + d.heights.slice(0, 8).join('P / ') + 'P' : '';
