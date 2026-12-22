@@ -2,6 +2,10 @@
 # 绿色版依赖（体积大，随 Release 压缩包分发，不进 git）
 bin/*.exe
 cookies/cookies.txt
+# 其它站点导出的登录态也一律不提交（只保留说明文件）
+cookies/*.txt
+!cookies/说明*.txt
+cookies-merged*.txt
 # 运行时生成的个人配置（含本机保存路径、Cookie/代理选择）
 settings.json
 

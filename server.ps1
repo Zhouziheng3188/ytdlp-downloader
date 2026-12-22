@@ -160,6 +160,34 @@ function Get-ProxyArg {
     return $val
 }
 
+function Get-CookiesPath {
+    # 多站点支持：cookies 文件夹里可以放多个 txt（cookies.txt / bilibili.txt / ...）
+    # yt-dlp 只认单个文件，所以这里按行合并成一份临时文件给它；只放一个 cookies.txt 时直接用原文件。
+    $files = @(Get-ChildItem -LiteralPath $CookiesDir -Filter '*.txt' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike '说明*' -and $_.Length -gt 0 })
+    if ($files.Count -eq 0) { return $null }
+    if ($files.Count -eq 1 -and $files[0].Name -eq 'cookies.txt') { return $files[0].FullName }
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.AppendLine('# Netscape HTTP Cookie File')
+    [void]$sb.AppendLine('# 由下载台自动合并 cookies 文件夹内的多个 txt（不要手改本文件）')
+    foreach ($f in $files) {
+        foreach ($line in [System.IO.File]::ReadAllLines($f.FullName)) {
+            if (-not $line) { continue }
+            if ($line.StartsWith('#')) { continue }
+            [void]$sb.AppendLine($line.TrimEnd())
+        }
+    }
+    if (-not (Test-Path -LiteralPath $TempRoot)) { New-Item -ItemType Directory -Path $TempRoot -Force | Out-Null }
+    $out = Join-Path $TempRoot 'cookies-merged.txt'
+    [System.IO.File]::WriteAllText($out, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+    return $out
+}
+
+function Get-CookieSourceNames {
+    @(Get-ChildItem -LiteralPath $CookiesDir -Filter '*.txt' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike '说明*' -and $_.Length -gt 0 } | ForEach-Object { $_.Name })
+}
+
 function Save-Settings {
     try {
         ($script:Settings | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $SettingsFile -Encoding utf8
@@ -301,7 +329,8 @@ function Sync-Job {
                 $Job.phase = 2
                 $Job.outFile = Join-Path $TempRoot "$($Job.id).info2.json"
                 $a2 = @('-J', '--no-warnings', '--no-colors', '--no-playlist', '--socket-timeout', '20', '--retries', '3')
-    if ((Test-Path -LiteralPath $CookiesFile) -and ([string]$script:Settings.browser) -eq 'file') { $a2 += @('--cookies', $CookiesFile) }
+    $ck2 = Get-CookiesPath
+    if ($ck2 -and ([string]$script:Settings.browser) -eq 'file') { $a2 += @('--cookies', $ck2) }
                 $px2 = Get-ProxyArg
                 if ($px2) { $a2 += @('--proxy', $px2) }
                 $a2 += $Job.url
@@ -658,7 +687,8 @@ function New-InfoJob {
     $errFile = Join-Path $TempRoot "$id.info.err"
     # 先做 flat 探测：能快速识别“这是合集/列表”还是“单个视频”，并拿到条目清单
     $args = @('-J', '--flat-playlist', '--no-warnings', '--no-colors', '--socket-timeout', '20', '--retries', '3')
-    if ((Test-Path -LiteralPath $CookiesFile) -and ([string]$script:Settings.browser) -eq 'file') { $args += @('--cookies', $CookiesFile) }
+    $ck = Get-CookiesPath
+    if ($ck -and ([string]$script:Settings.browser) -eq 'file') { $args += @('--cookies', $ck) }
     $px = Get-ProxyArg
     if ($px) { $args += @('--proxy', $px) }
     $args += $Url
@@ -697,7 +727,8 @@ function New-DownloadJob {
 
     $browser = [string]$req.browser
     if ($browser -eq 'file') {
-        if (Test-Path -LiteralPath $CookiesFile) { $a.Add('--cookies'); $a.Add($CookiesFile) }
+        $ck = Get-CookiesPath
+        if ($ck) { $a.Add('--cookies'); $a.Add($ck) }
     } elseif ($browser -and $browser -ne 'none') { $a.Add('--cookies-from-browser'); $a.Add($browser) }
 
     $px = Get-ProxyArg ([string]$req.proxy)
@@ -928,7 +959,8 @@ function Handle-Request {
                 deno          = $script:DenoVersion
                 denoPath      = $script:Deno
                 cookiesFile   = $CookiesFile
-                cookiesReady  = (Test-Path -LiteralPath $CookiesFile)
+                cookiesReady  = [bool](Get-CookiesPath)
+                cookiesList   = @(Get-CookieSourceNames)
                 settings      = $script:Settings
                 proxyActive   = (Get-ProxyArg)
                 proxySystem   = (Get-SystemProxy)
@@ -965,8 +997,8 @@ function Handle-Request {
         '^/api/download$' {
             $b = Read-JsonBody $Ctx
             if (-not [string]$b.url) { Send-Json $Ctx ([ordered]@{ ok = $false; error = '缺少链接' }) 400; return }
-            if ([string]$b.browser -eq 'file' -and -not (Test-Path -LiteralPath $CookiesFile)) {
-                Send-Json $Ctx ([ordered]@{ ok = $false; error = "没有找到 cookies.txt。请把导出的文件放到：$CookiesFile（先在该目录里登录 youtube.com 导出 cookies 再用）" }) 400
+            if ([string]$b.browser -eq 'file' -and -not (Get-CookiesPath)) {
+                Send-Json $Ctx ([ordered]@{ ok = $false; error = "没有找到 cookies 文件。请把导出的 cookies.txt 放到：$CookiesDir（B 站等其他站点可以另存成 bilibili.txt 一起放进去，程序会自动合并）" }) 400
                 return
             }
             $job = New-DownloadJob -req $b

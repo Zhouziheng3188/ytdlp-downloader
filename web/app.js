@@ -60,6 +60,7 @@ async function init() {
     }
     state.cookiesFile = s.cookiesFile || '';
     state.cookiesReady = !!s.cookiesReady;
+    state.cookiesList = s.cookiesList || [];
 
     state.settings = s.settings || {};
     state.proxyActive = s.proxyActive || '';
@@ -100,11 +101,12 @@ function syncCookieUi() {
   const v = $('#selBrowser').value;
   const isFile = v === 'file';
   $('#rowCookiesPath').classList.toggle('hidden', !isFile);
-  $('#cookieHint').textContent = isFile ? '用 cookies 文件夹里的 cookies.txt' : '需要登录或会员画质时选择';
+  $('#cookieHint').textContent = isFile ? '程序会自动合并 cookies 文件夹里所有 txt（YouTube、B 站可分开存）' : '需要登录或会员画质时选择';
   if (!isFile) return;
   const p = state.cookiesFile || 'cookies\\cookies.txt';
+  const list = (state.cookiesList || []).join(' + ');
   $('#cookiesPath').textContent = state.cookiesReady
-    ? '已找到：' + p
+    ? '已找到：' + (list || p)
     : '还没找到 ' + p + '（把浏览器导出的 cookies.txt 放进去即可）';
 }
 

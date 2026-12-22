@@ -1,25 +1,35 @@
-把 cookies.txt 放在这个文件夹里（文件名必须叫 cookies.txt）
-================================================
+cookies 文件夹用法（支持多个网站）
+=====================================
 
-用途：YouTube 提示「Sign in to confirm you're not a bot」、或者要下会员/私享/年龄限制视频时，
-用你自己账号的登录态就能过。
+放一个或多个 txt 文件进来，程序会自动合并后交给 yt-dlp，按域名各取所需：
 
-怎么导出 cookies.txt
---------------------
-1. 用 Edge 或 Chrome 打开 youtube.com 并登录
-2. 装浏览器扩展（任选其一，注意只装本地保存型，别用会上传的）：
-   - Chrome / Edge：「Get cookies.txt LOCALLY」
-   - Firefox：「cookies.txt」
-3. 在该网站上点扩展图标 → Export / 导出 → 得到 cookies.txt
-4. 把文件改名为 cookies.txt 放到本文件夹（覆盖这个说明文件的同级目录）
+  cookies.txt     ← YouTube（提示 Sign in to confirm you're not a bot、会员/年龄限制视频时需要）
+  bilibili.txt    ← 哔哩哔哩（1080P 以上画质、大会员/充电视频、仅粉丝可见视频时需要）
+  其它站点.txt    ← 同理，文件名随便，只要是 .txt
 
-然后在下载台页面：
-    「Cookie 来源」→ 选「cookies.txt（推荐，项目 cookies 文件夹）」
-    看到「已找到：…\cookies\cookies.txt」就说明生效了
+只有一个 cookies.txt 时，程序直接用它，不会多生成任何副本。
+
+
+怎么导出
+--------
+1. 用 Edge 或 Chrome 打开要导出的网站并登录（YouTube 开 youtube.com，B 站开 bilibili.com）
+2. 装扩展（只装本地保存型，别用会上传的）：
+     Chrome / Edge：「Get cookies.txt LOCALLY」
+     Firefox：「cookies.txt」
+3. 在该网站页面上点扩展图标 → 点蓝色 Export → 得到一个 txt
+4. 改名后放进本文件夹：YouTube 的叫 cookies.txt，B 站的叫 bilibili.txt
+
+
+然后在下载台页面
+----------------
+「Cookie 来源」→ 选「cookies.txt（推荐，项目 cookies 文件夹）」
+看到「已找到：cookies.txt + bilibili.txt」就说明两份都识别到了。
+
 
 注意
 ----
 - cookies 等于你的登录凭证，别发给别人，也别传到网盘/仓库
-  （本项目的 .gitignore 已经排除了这个目录）
+  （.gitignore 已排除 cookies/cookies.txt；bilibili.txt 等其它 txt 也要自己注意别提交）
 - cookies 会过期，通常几周到几个月；失效了就重新导出一次覆盖
-- 建议用一个专门的小号登录 YouTube 导 Cookie
+- 建议用专门的小号登录各网站导 Cookie，别用主账号
+- B 站公开视频不登录也能下（一般到 720P），1080P 需要登录，1080P+/4K 需要大会员
