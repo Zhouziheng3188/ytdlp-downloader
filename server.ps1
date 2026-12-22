@@ -727,8 +727,11 @@ function New-DownloadJob {
             $a.Add('-f'); $a.Add("bv*[height<=$h]+ba/b[height<=$h]/b")
             $a.Add('-S'); $a.Add("res:$h,vcodec:h264,acodec:aac,ext:mp4:m4a")
         } else {
-            $a.Add('-f'); $a.Add('bv*+ba/b')
-            $a.Add('-S'); $a.Add('vcodec:h264,acodec:aac,ext:mp4:m4a')
+            # 最佳 = 1080p 以内最高清晰度，优先 H.264 + AAC（MP4 兼容性最好）
+            # 注意：-S 第一位必须是 res，否则 acodec:aac 会把“必须带音轨”排在清晰度前面，
+            # 导致最终退化成 360p 的单文件格式（历史 bug）。
+            $a.Add('-f'); $a.Add('bv*[height<=1080]+ba/b[height<=1080]/b')
+            $a.Add('-S'); $a.Add('res,vcodec:h264,acodec:aac,ext:mp4:m4a')
         }
         $a.Add('--merge-output-format'); $a.Add('mp4')
         $a.Add('--remux-video'); $a.Add('mp4')
